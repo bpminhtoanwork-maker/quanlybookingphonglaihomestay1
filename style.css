@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+
+:root {
+    --primary: #4338ca; --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
+    --slate-50: #f8fafc; --slate-200: #e2e8f0; --slate-800: #1e293b;
+}
+
+body { font-family: 'Inter', sans-serif; background: #f1f5f9; margin: 0; color: var(--slate-800); }
+
+/* Tabs Navigation */
+.tab-active { 
+    color: var(--primary) !important; 
+    background: #eef2ff; 
+    border-bottom: 4px solid var(--primary) !important; 
+}
+
+/* Inputs */
+.input-field {
+    width: 100%; border: 2px solid var(--slate-200); padding: 12px; 
+    border-radius: 16px; outline: none; transition: 0.3s; background: white;
+}
+.input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(67, 56, 202, 0.1); }
+
+/* Room Cards (Sơ đồ phòng) */
+.room-card {
+    transition: 0.3s; border-radius: 24px; background: white; 
+    border: 1px solid var(--slate-200); min-height: 120px; 
+    display: flex; flex-direction: column; border-top-width: 8px !important;
+}
+.room-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+
+/* Bảng Lịch Tuần (S1) */
+#table-weekly-grid { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }
+#table-weekly-grid th, #table-weekly-grid td {
+    border: 1px solid var(--slate-200); padding: 12px 8px; text-align: center;
+    font-size: 11px; height: 50px; overflow: hidden; text-overflow: ellipsis;
+}
+#table-weekly-grid th { background: var(--slate-50); color: #64748b; font-weight: 800; text-transform: uppercase; }
+.cell-booked { 
+    background: #e0e7ff !important; color: var(--primary); 
+    font-weight: 800; border-radius: 6px; border: 1px solid #c7d2fe !important; 
+}
+
+/* KPI Cards */
+.stat-card { background: white; padding: 24px; border-radius: 24px; border-left: 8px solid; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+.stat-label { font-size: 0.7rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 4px; }
+.stat-value { font-size: 1.5rem; font-weight: 900; }
+
+/* Utilities */
+.section-title { font-weight: 900; text-transform: uppercase; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
+.indicator { width: 6px; height: 20px; border-radius: 3px; }
+.nav-btn { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--slate-200); background: white; cursor: pointer; }
+.nav-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
+
+.animate-fade-in { animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

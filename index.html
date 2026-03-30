@@ -1,0 +1,206 @@
+let bookings = JSON.parse(localStorage.getItem('homestay_final_v19')) || [];
+let users = JSON.parse(localStorage.getItem('homestay_users')) || [];
+let currentUser = JSON.parse(localStorage.getItem('homestay_current_user')) || null;
+const roomsCount = 10;
+let weeklyOffset = 0;
+
+// --- KHỞI TẠO ---
+function init() {
+    if (currentUser) {
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('main-app').classList.remove('hidden');
+        document.getElementById('user-display').innerText = `Chủ nhà: ${currentUser.name}`;
+        
+        const todayStr = new Date().toISOString().split('T')[0];
+        document.getElementById('stat-date-picker').value = todayStr;
+        document.getElementById('stat-month-picker').value = todayStr.substring(0, 7);
+        document.getElementById('detail-date-picker').value = todayStr;
+        document.getElementById('detail-month-picker').value = todayStr.substring(0, 7);
+        
+        renderRooms(); // Load sơ đồ phòng ngay khi vào
+    }
+    const rSelect = document.getElementById('bk-room-id');
+    if (rSelect) {
+        rSelect.innerHTML = "";
+        for (let i = 1; i <= roomsCount; i++) rSelect.innerHTML += `<option value="R${i}">Phòng R${i}</option>`;
+    }
+}
+
+// --- PHẦN 1: SƠ ĐỒ PHÒNG (FIX LOGIC CHECK-IN/OUT HÔM NAY) ---
+function renderRooms() {
+    const gOcc = document.getElementById('grid-occupied'), 
+          gOut = document.getElementById('grid-checkout'), 
+          gIn = document.getElementById('grid-checkin');
+          
+    gOcc.innerHTML = ''; gOut.innerHTML = ''; gIn.innerHTML = '';
+    
+    const today = new Date().toISOString().split('T')[0]; // Định dạng YYYY-MM-DD
+
+    for(let i=1; i<=roomsCount; i++) {
+        const rid = `R${i}`;
+        
+        // 1. Khách đang ở (Ngày hôm nay nằm trong khoảng từ Check-in đến trước Check-out)
+        const active = bookings.find(b => rid === b.roomId && (today >= b.checkIn && today < b.checkOut));
+        
+        // 2. Khách sắp trả phòng hôm nay (Ngày Check-out đúng là ngày hôm nay)
+        const checkingOut = bookings.find(b => rid === b.roomId && b.checkOut === today);
+        
+        // 3. Khách sắp nhận phòng hôm nay (Ngày Check-in đúng là ngày hôm nay)
+        const checkingIn = bookings.find(b => rid === b.roomId && b.checkIn === today);
+
+        if (active) {
+            gOcc.innerHTML += createCard(rid, active.name, 'border-red-500');
+        }
+        
+        if (checkingOut) {
+            gOut.innerHTML += createCard(rid, checkingOut.name, 'border-orange-500');
+        }
+        
+        if (checkingIn) {
+            gIn.innerHTML += createCard(rid, checkingIn.name, 'border-amber-500');
+        }
+    }
+}
+
+// --- PHẦN 2: BÁO CÁO 7 NGÀY (FIX LOGIC ĐÊM LƯU TRÚ) ---
+function renderWeeklyGrid() {
+    const table = document.getElementById('table-weekly-grid');
+    const rangeLabel = document.getElementById('weekly-grid-range');
+    table.innerHTML = '';
+    
+    let mon = getMonday(new Date()); 
+    mon.setDate(mon.getDate() + (weeklyOffset * 7));
+    mon.setHours(0,0,0,0);
+
+    const dates = []; 
+    const header = document.createElement('tr'); 
+    header.innerHTML = '<th class="w-20">Phòng</th>';
+    
+    for (let i = 0; i < 7; i++) {
+        let d = new Date(mon);
+        d.setDate(mon.getDate() + i);
+        const dStr = d.toISOString().split('T')[0];
+        dates.push(dStr);
+        header.innerHTML += `<th>${d.toLocaleDateString('vi-VN', {weekday: 'short', day: '2-digit/MM'})}</th>`;
+    }
+    table.appendChild(header);
+    rangeLabel.innerText = `${dates[0]} đến ${dates[6]}`;
+
+    for (let r = 1; r <= roomsCount; r++) {
+        const rid = `R${r}`;
+        const row = document.createElement('tr'); 
+        row.innerHTML = `<td class="font-black text-indigo-700 bg-slate-50">${rid}</td>`;
+        
+        dates.forEach(dt => {
+            /** * LOGIC CHUẨN ĐÊM LƯU TRÚ:
+             * Nếu khách ở 01/04 - 04/04 (3 đêm):
+             * - dt = 01/04: Có hiện tên (01 >= 01 && 01 < 04) -> Đúng
+             * - dt = 02/04: Có hiện tên (02 >= 01 && 02 < 04) -> Đúng
+             * - dt = 03/04: Có hiện tên (03 >= 01 && 03 < 04) -> Đúng
+             * - dt = 04/04: KHÔNG hiện (04 < 04 là sai) -> Đúng (vì khách trả phòng sáng ngày 4)
+             */
+            const b = bookings.find(bk => bk.roomId === rid && (dt >= bk.checkIn && dt < bk.checkOut));
+            
+            if (b) {
+                row.innerHTML += `<td class="cell-booked">${b.name}</td>`;
+            } else {
+                row.innerHTML += `<td class="text-slate-300">-</td>`;
+            }
+        });
+        table.appendChild(row);
+    }
+}
+
+// --- CÁC HÀM BỔ TRỢ (GIỮ NGUYÊN) ---
+function addBooking() {
+    const name = document.getElementById('bk-name').value.trim();
+    const phone = document.getElementById('bk-phone').value.trim();
+    const cin = document.getElementById('bk-in').value;
+    const cout = document.getElementById('bk-out').value;
+    const rid = document.getElementById('bk-room-id').value;
+    const priceInput = document.getElementById('bk-price').value;
+
+    if (!name || !cin || !cout) return showToast("Vui lòng nhập đủ thông tin!", "error");
+    
+    // Kiểm tra trùng lịch (Logic trùng thời gian chuẩn)
+    const isConflict = bookings.some(b => b.roomId === rid && (cin < b.checkOut && cout > b.checkIn));
+    if (isConflict) return showToast("Phòng này đã có khách đặt trong thời gian này!", "error");
+
+    let totalPrice = parseInt(priceInput);
+    if (!totalPrice) {
+        totalPrice = 0; let c = new Date(cin);
+        while(c < new Date(cout)) { 
+            totalPrice += (c.getDay()===5||c.getDay()===6)?1500000:1200000; 
+            c.setDate(c.getDate()+1); 
+        }
+    }
+
+    bookings.push({ name, phone, roomId: rid, checkIn: cin, checkOut: cout, source: document.getElementById('bk-source').value, totalPrice, id: Date.now() });
+    localStorage.setItem('homestay_final_v19', JSON.stringify(bookings));
+    showToast(`Đã đặt thành công phòng ${rid}`);
+    switchTab('rooms');
+}
+
+function createCard(r, n, c) {
+    return `<div class="room-card ${c} p-4 shadow-md bg-white border-t-8 animate-fade-in">
+                <span class="text-lg font-black text-slate-400">${r}</span>
+                <p class="font-bold truncate mt-2 text-indigo-800">${n}</p>
+            </div>`;
+}
+
+function getMonday(d) {
+    d = new Date(d);
+    let day = d.getDay();
+    let diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(d.setDate(diff));
+}
+
+function calcNights(i, o) {
+    return Math.ceil((new Date(o) - new Date(i)) / 86400000);
+}
+
+// --- AUTH & UI (GIỮ NGUYÊN TỪ BẢN TRƯỚC) ---
+function handleAuth() {
+    const phone = document.getElementById('auth-phone').value.trim();
+    const isRegister = !document.getElementById('register-fields').classList.contains('hidden');
+    if (!phone) return showToast("Nhập SĐT!", "error");
+    if (isRegister) {
+        const name = document.getElementById('auth-name').value.trim();
+        users.push({ phone, name });
+        localStorage.setItem('homestay_users', JSON.stringify(users));
+        showToast("Đăng ký thành công!"); toggleAuthMode();
+    } else {
+        const user = users.find(u => u.phone === phone);
+        if (!user) return showToast("SĐT chưa đăng ký!", "error");
+        currentUser = user;
+        localStorage.setItem('homestay_current_user', JSON.stringify(user));
+        init();
+    }
+}
+
+function toggleAuthMode() {
+    document.getElementById('register-fields').classList.toggle('hidden');
+}
+
+function switchTab(tab) {
+    ['sec-booking', 'sec-rooms', 'sec-reports'].forEach(s => document.getElementById(s).classList.add('hidden'));
+    document.getElementById(`sec-${tab}`).classList.remove('hidden');
+    if (tab === 'rooms') renderRooms();
+    if (tab === 'reports') renderReports();
+}
+
+function showToast(m, t='success') {
+    const c = document.getElementById('toast-container'), toast = document.createElement('div');
+    toast.className = `p-4 rounded-xl text-white font-bold bg-${t==='success'?'emerald':'rose'}-500 shadow-xl`;
+    toast.innerText = m; c.appendChild(toast); setTimeout(() => toast.remove(), 3000);
+}
+
+function moveWeeklyGrid(d) { weeklyOffset += d; renderWeeklyGrid(); }
+
+function exportToExcel() {
+    const table = document.getElementById('table-detail-export');
+    const wb = XLSX.utils.table_to_book(table);
+    XLSX.writeFile(wb, `Bao_cao_homestay.xlsx`);
+}
+
+window.onload = init;
